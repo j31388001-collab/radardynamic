@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RADAR TÁTICO // SETOR 7</title>
+<style>
+  :root {
+    --bg-void: #030906;
+    --bg-panel: #071510;
+    --phosphor: #29ff8a;
+    --phosphor-dim: #0d5c37;
+    --phosphor-faint: #06301c;
+    --hostile: #a855f7;
+    --hostile-glow: #d8b4fe;
+    --amber: #ffb020;
+    --text-dim: #5ba784;
+    --mono: 'Courier New', ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-void);
+    color: var(--phosphor);
+    font-family: var(--mono);
+    overflow-x: hidden;
+    min-height: 100%;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(41,255,138,0.06), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(41,255,138,0.02) 0px, rgba(41,255,138,0.02) 1px, transparent 1px, transparent 3px);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 60px;
+  }
+
+  .scanline-overlay {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.15) 0px,
+      rgba(0,0,0,0.15) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+    z-index: 50;
+    mix-blend-mode: overlay;
+  }
+
+  header {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--phosphor-dim);
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+  }
+
+  .title-block h1 {
+    margin: 0;
+    font-size: clamp(20px, 5vw, 30px);
+    letter-spacing: 4px;
+    font-weight: 700;
+    text-shadow: 0 0 12px rgba(41,255,138,0.5);
+  }
+
+  .title-block .sub {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .clock {
+    text-align: right;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  .clock span {
+    display: block;
+    color: var(--phosphor);
+    font-size: 18px;
+    letter-spacing: 3px;
+  }
+
+  .stage {
+    width: 100%;
+    max-width: 720px;
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .radar-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  svg#radar {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 0 18px rgba(41,255,138,0.15));
+  }
+
+  .corner-label {
+    position: absolute;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--phosphor-dim);
+  }
+  .corner-label.tl { top: 2%; left: 2%; }
+  .corner-label.tr { top: 2%; right: 2%; text-align: right; }
+  .corner-label.bl { bottom: 2%; left: 2%; }
+  .corner-label.br { bottom: 2%; right: 2%; text-align: right; }
+
+  .panel {
+    width: 100%;
+    border: 1px solid var(--phosphor-dim);
+    background: linear-gradient(180deg, rgba(41,255,138,0.03), transparent);
+    padding: 14px 16px;
+  }
+
+  .panel h2 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel h2::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--phosphor);
+    box-shadow: 0 0 8px var(--phosphor);
+    display: inline-block;
+  }
+
+  .contact-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--phosphor-faint);
+    font-size: 13px;
+  }
+  .contact-row:last-child { border-bottom: none; }
+
+  .contact-row .designation {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--hostile-glow);
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .dot-swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--hostile);
+    box-shadow: 0 0 8px var(--hostile);
+    flex-shrink: 0;
+  }
+  .contact-row .data {
+    color: var(--text-dim);
+    font-size: 12px;
+    text-align: right;
+  }
+  .contact-row .data b { color: var(--phosphor); }
+
+  .alert-strip {
+    margin-top: 12px;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--amber);
+    opacity: 0.9;
+    animation: flicker 2.4s infinite;
+  }
+  @keyframes flicker {
+    0%, 100% { opacity: 0.9; }
+    50% { opacity: 0.45; }
+  }
+
+  footer {
+    margin-top: 20px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--phosphor-faint);
+    text-align: center;
+  }
+
+  @media (min-width: 760px) {
+    .stage { grid-template-columns: 1.3fr 1fr; align-items: start; }
+  }
+</style>
+</head>
+<body>
+<div class="scanline-overlay"></div>
+
+<header>
+  <div class="title-block">
+    <h1>RADAR TÁTICO</h1>
+    <div class="sub">VIGILÂNCIA DE SETOR // ALCANCE 40KM</div>
+  </div>
+  <div class="clock">
+    HORÁRIO LOCAL
+    <span id="clock">--:--:--</span>
+  </div>
+</header>
+
+<div class="stage">
+  <div class="radar-wrap">
+    <div class="corner-label tl">N 000°</div>
+    <div class="corner-label tr">STATUS: <span id="statusText" style="color:var(--amber)">AGUARDANDO</span><br>BYPASS DINÂMICO: <span id="bypassText" style="color:var(--phosphor-dim)">OFF</span></div>
+    <div class="corner-label bl">ALCANCE: 40KM</div>
+    <div class="corner-label br">CONTATOS: <span id="contactCount">2</span></div>
+    <svg id="radar" viewBox="0 0 500 500"></svg>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>CONTATOS HOSTIS</h2>
+      <div id="contactList"></div>
+      <div class="alert-strip" id="alertStrip">⚠ 2 ALVOS NÃO IDENTIFICADOS EM MOVIMENTO — MANTER OBSERVAÇÃO</div>
+    </div>
+  </div>
+</div>
+
+<footer>SISTEMA DE DEFESA SIMULADO // SOMENTE PARA FINS DE DEMONSTRAÇÃO</footer>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('radar');
+  const CX = 250, CY = 250, R = 230;
+
+  function el(tag, attrs) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  // --- defs: glow filters + gradient ---
+  const defs = el('defs', {});
+  defs.innerHTML = `
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0d2b1c" stop-opacity="1"/>
+      <stop offset="80%" stop-color="#04140c" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#020a06" stop-opacity="1"/>
+    </radialGradient>
+    <radialGradient id="sweepGrad" cx="0%" cy="0%" r="100%">
+      <stop offset="0%" stop-color="#29ff8a" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#29ff8a" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowStrong" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  `;
+  svg.appendChild(defs);
+
+  // background circle
+  svg.appendChild(el('circle', { cx: CX, cy: CY, r: R, fill: 'url(#bgGrad)', stroke: '#0d5c37', 'stroke-width': 2 }));
+
+  // range rings
+  [0.25, 0.5, 0.75, 1].forEach((f, i) => {
+    svg.appendChild(el('circle', {
+      cx: CX, cy: CY, r: R * f, fill: 'none',
+      stroke: '#0d5c37', 'stroke-width': i === 3 ? 1.5 : 1,
+      'stroke-dasharray': i === 3 ? '0' : '4 4',
+      opacity: 0.7
+    }));
+  });
+
+  // crosshair lines + degree ticks
+  const cross = el('g', { stroke: '#0d5c37', 'stroke-width': 1, opacity: 0.6 });
+  cross.appendChild(el('line', { x1: CX - R, y1: CY, x2: CX + R, y2: CY }));
+  cross.appendChild(el('line', { x1: CX, y1: CY - R, x2: CX, y2: CY + R }));
+  svg.appendChild(cross);
+
+  for (let deg = 0; deg < 360; deg += 30) {
+    const rad = (deg - 90) * Math.PI / 180;
+    const x1 = CX + (R - 10) * Math.cos(rad);
+    const y1 = CY + (R - 10) * Math.sin(rad);
+    const x2 = CX + R * Math.cos(rad);
+    const y2 = CY + R * Math.sin(rad);
+    svg.appendChild(el('line', { x1, y1, x2, y2, stroke: '#29ff8a', 'stroke-width': 1.5, opacity: 0.5 }));
+  }
+
+  // labels N E S W
+  const dirLabels = [
+    { t: 'N', x: CX, y: CY - R - 12 },
+    { t: 'L', x: CX + R + 14, y: CY + 4 },
+    { t: 'S', x: CX, y: CY + R + 20 },
+    { t: 'O', x: CX - R - 14, y: CY + 4 }
+  ];
+  dirLabels.forEach(d => {
+    const t = el('text', { x: d.x, y: d.y, fill: '#5ba784', 'font-size': 13, 'text-anchor': 'middle', 'font-family': 'Courier New, monospace', 'letter-spacing': 1 });
+    t.textContent = d.t;
+    svg.appendChild(t);
+  });
+
+  // center blip (nossa posição)
+  svg.appendChild(el('circle', { cx: CX, cy: CY, r: 5, fill: '#29ff8a', filter: 'url(#glow)' }));
+
+  // --- sweep beam (rotating) ---
+  const sweepGroup = el('g', {});
+  const sweepArc = el('path', {
+    d: describeSweepArc(CX, CY, R, 0, 38),
+    fill: 'url(#sweepGrad)'
+  });
+  const sweepLine = el('line', { x1: CX, y1: CY, x2: CX, y2: CY - R, stroke: '#29ff8a', 'stroke-width': 2, filter: 'url(#glow)' });
+  sweepGroup.appendChild(sweepArc);
+  sweepGroup.appendChild(sweepLine);
+  svg.appendChild(sweepGroup);
+
+  function describeSweepArc(cx, cy, r, startDeg, sweepDeg) {
+    const s = (startDeg - 90) * Math.PI / 180;
+    const e = (startDeg - 90 + sweepDeg) * Math.PI / 180;
+    const x1 = cx + r * Math.cos(s), y1 = cy + r * Math.sin(s);
+    const x2 = cx + r * Math.cos(e), y2 = cy + r * Math.sin(e);
+    return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`;
+  }
+
+  // --- hostile contacts (red blips) ---
+  const NAMES = ['ALVO-01 "MISAFFX"', 'ALVO-02 "ZOOOM"'];
+  const contacts = NAMES.map((name, i) => ({
+    name,
+    angle: Math.random() * 360,
+    dist: 0.35 + Math.random() * 0.5, // fraction of radius
+    speed: (0.15 + Math.random() * 0.25) * (i === 0 ? 1 : -1),
+    driftPhase: Math.random() * Math.PI * 2,
+    pinged: false,
+    group: null,
+    trail: []
+  }));
+
+  contacts.forEach(c => {
+    const g = el('g', {});
+    // trail (fading ping ring)
+    const ring = el('circle', { r: 0, fill: 'none', stroke: '#a855f7', 'stroke-width': 2, opacity: 0 });
+    const dot = el('circle', { r: 6, fill: '#a855f7', filter: 'url(#glowStrong)' });
+    const label = el('text', {
+      x: 0, y: -12, fill: '#d8b4fe', 'font-size': 10, 'text-anchor': 'middle',
+      'font-family': 'Courier New, monospace', 'letter-spacing': 1
+    });
+    label.textContent = c.name.split(' ')[0];
+    g.appendChild(ring);
+    g.appendChild(dot);
+    g.appendChild(label);
+    svg.appendChild(g);
+    c.group = g;
+    c.ringEl = ring;
+    c.dotEl = dot;
+  });
+
+  // render contact list panel
+  const listEl = document.getElementById('contactList');
+  contacts.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'contact-row';
+    row.innerHTML = `
+      <div class="designation"><span class="dot-swatch"></span>${c.name}</div>
+      <div class="data">DIST: <b><span id="dist-${i}">--</span> km</b> · RUMO: <b><span id="brg-${i}">--</span>°</b></div>
+    `;
+    listEl.appendChild(row);
+  });
+
+  let sweepAngle = 0;
+  let last = performance.now();
+  const START_TIME = performance.now();
+  const MOVE_DELAY_MS = 10000;
+  let bypassActivated = false;
+
+  const statusTextEl = document.getElementById('statusText');
+  const bypassTextEl = document.getElementById('bypassText');
+
+  function animate(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    const elapsed = now - START_TIME;
+    const canMove = elapsed >= MOVE_DELAY_MS;
+
+    if (!bypassActivated && canMove) {
+      bypassActivated = true;
+      statusTextEl.textContent = 'ATIVO';
+      statusTextEl.style.color = 'var(--phosphor)';
+      bypassTextEl.textContent = 'ON';
+      bypassTextEl.style.color = 'var(--hostile-glow)';
+    } else if (!canMove) {
+      const remaining = Math.ceil((MOVE_DELAY_MS - elapsed) / 1000);
+      statusTextEl.textContent = `TRAVANDO ALVOS... ${remaining}s`;
+    }
+
+    // rotate sweep
+    sweepAngle = (sweepAngle + dt * 55) % 360;
+    sweepGroup.setAttribute('transform', `rotate(${sweepAngle} ${CX} ${CY})`);
+
+    contacts.forEach((c, i) => {
+      // slow orbital drift + radial breathing for organic movement
+      if (canMove) {
+        c.angle += c.speed * dt * 18;
+        c.driftPhase += dt * 0.6;
+      }
+      const distFactor = c.dist + (canMove ? Math.sin(c.driftPhase) * 0.04 : 0);
+      const rad = (c.angle - 90) * Math.PI / 180;
+      const px = CX + distFactor * R * Math.cos(rad);
+      const py = CY + distFactor * R * Math.sin(rad);
+      c.group.setAttribute('transform', `translate(${px} ${py})`);
+
+      // ping when sweep passes near this contact's angle
+      let diff = ((sweepAngle - ((c.angle % 360) + 360) % 360) + 360) % 360;
+      if (diff < 6 && !c.pinged) {
+        c.pinged = true;
+        triggerPing(c);
+      } else if (diff > 8) {
+        c.pinged = false;
+      }
+
+      // update side panel readouts
+      const kmDist = (distFactor * 40).toFixed(1);
+      const bearing = Math.round(((c.angle % 360) + 360) % 360);
+      const distSpan = document.getElementById(`dist-${i}`);
+      const brgSpan = document.getElementById(`brg-${i}`);
+      if (distSpan) distSpan.textContent = kmDist;
+      if (brgSpan) brgSpan.textContent = bearing;
+    });
+
+    requestAnimationFrame(animate);
+  }
+
+  function triggerPing(c) {
+    // flash dot + expanding ring
+    c.dotEl.setAttribute('r', 9);
+    let r = 6, opacity = 1;
+    const step = () => {
+      r += 1.6;
+      opacity -= 0.06;
+      c.ringEl.setAttribute('r', r);
+      c.ringEl.setAttribute('opacity', Math.max(opacity, 0));
+      if (opacity > 0) {
+        requestAnimationFrame(step);
+      } else {
+        c.ringEl.setAttribute('r', 0);
+      }
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => c.dotEl.setAttribute('r', 6), 220);
+  }
+
+  requestAnimationFrame(animate);
+
+  // clock
+  function tick() {
+    const d = new Date();
+    document.getElementById('clock').textContent = d.toLocaleTimeString('pt-BR', { hour12: false });
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
